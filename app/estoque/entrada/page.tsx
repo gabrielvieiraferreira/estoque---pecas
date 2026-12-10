@@ -3,6 +3,8 @@ import { prisma } from '../../../lib/prisma';
 import { getSession } from '../../../lib/auth';
 import EntradaForm from './EntradaForm';
 
+export const dynamic = 'force-dynamic';
+
 export default async function EntradaEstoquePage() {
   const [pecas, sessao] = await Promise.all([
     prisma.part.findMany({

@@ -1,6 +1,7 @@
 'use server';
 
 import { redirect } from 'next/navigation';
+import { revalidatePath } from 'next/cache';
 import { prisma } from '../../lib/prisma';
 import { getSession } from '../../lib/auth';
 import { PaymentMethod } from '../generated/prisma/client';
@@ -99,6 +100,12 @@ export async function finalizarVenda(dados: {
       },
     });
   });
+
+  revalidatePath('/vendas');
+  revalidatePath('/vendas/nova');
+  revalidatePath('/pecas');
+  revalidatePath('/fiado');
+  revalidatePath('/');
 
   redirect(`/vendas/${vendaCriada.id}/recibo`);
 }

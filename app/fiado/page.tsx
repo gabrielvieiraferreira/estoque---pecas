@@ -2,6 +2,8 @@ import Link from 'next/link';
 import { revalidatePath } from 'next/cache';
 import { prisma } from '../../lib/prisma';
 
+export const dynamic = 'force-dynamic';
+
 export default async function FiadoPage() {
   async function marcarComoPago(formData: FormData) {
     'use server';

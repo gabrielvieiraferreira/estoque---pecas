@@ -3,6 +3,8 @@ import { revalidatePath } from 'next/cache';
 import { prisma } from '../../lib/prisma';
 import { getSession } from '../../lib/auth';
 
+export const dynamic = 'force-dynamic';
+
 const LABELS_PAGAMENTO: Record<string, string> = {
   PIX: 'PIX',
   CASH: 'Dinheiro',
