@@ -3,6 +3,8 @@ import { redirect } from 'next/navigation';
 import { prisma } from '../lib/prisma';
 import { getSession, destroySession } from '../lib/auth';
 
+export const dynamic = 'force-dynamic';
+
 export default async function HomePage() {
   const sessao = await getSession();
   const isAdmin = sessao?.role === 'ADMIN';
@@ -42,24 +44,45 @@ export default async function HomePage() {
 
   const totalUnidades = pecasAtivas.reduce((acc, p) => acc + p.currentStock, 0);
 
+  // Patrimônio do estoque parado — calculado apenas para ADMIN
+  const custoTotalEstoque = isAdmin
+    ? pecasAtivas.reduce(
+        (acc, p) => acc + Number(p.costPrice) * p.currentStock,
+        0
+      )
+    : 0;
+
+  const vendaTotalEstoque = isAdmin
+    ? pecasAtivas.reduce(
+        (acc, p) => acc + Number(p.salePrice) * p.currentStock,
+        0
+      )
+    : 0;
+
+  const lucroPrevistoEstoque = isAdmin
+    ? vendaTotalEstoque - custoTotalEstoque
+    : 0;
+
   const faturamentoTotal = vendasConcluidas.reduce(
     (acc, v) => acc + Number(v.totalAmount),
     0
   );
 
   // Calcula o custo total dos itens vendidos para exibir o Lucro Líquido ao Admin
-  const custoTotalVendido = vendasConcluidas.reduce((accVenda, venda) => {
-    const custoItens = venda.items.reduce((accItem, item) => {
-      const custoUnitario =
-        Number(item.costPrice) > 0
-          ? Number(item.costPrice)
-          : Number(item.part.costPrice);
-      return accItem + custoUnitario * item.quantity;
-    }, 0);
-    return accVenda + custoItens;
-  }, 0);
+  const custoTotalVendido = isAdmin
+    ? vendasConcluidas.reduce((accVenda, venda) => {
+        const custoItens = venda.items.reduce((accItem, item) => {
+          const custoUnitario =
+            Number(item.costPrice) > 0
+              ? Number(item.costPrice)
+              : Number(item.part.costPrice);
+          return accItem + custoUnitario * item.quantity;
+        }, 0);
+        return accVenda + custoItens;
+      }, 0)
+    : 0;
 
-  const lucroLiquido = faturamentoTotal - custoTotalVendido;
+  const lucroLiquido = isAdmin ? faturamentoTotal - custoTotalVendido : 0;
 
   const totalFiadoPendente = vendasConcluidas
     .filter((v) => v.paymentMethod === 'ON_CREDIT' && !v.paid)
@@ -158,7 +181,11 @@ export default async function HomePage() {
         </div>
 
         {/* Cards de Resumo Financeiro e Estoque */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+        <div
+          className={`grid grid-cols-1 sm:grid-cols-2 ${
+            isAdmin ? 'lg:grid-cols-4' : 'lg:grid-cols-3'
+          } gap-4 mb-4`}
+        >
           <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
             <p className="text-xs font-semibold uppercase text-slate-500">
               Peças em Estoque
@@ -183,7 +210,7 @@ export default async function HomePage() {
           {isAdmin && (
             <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
               <p className="text-xs font-semibold uppercase text-slate-500">
-                Lucro Líquido Estimado
+                Lucro Líquido (Vendas)
               </p>
               <p className="text-2xl font-extrabold text-blue-700 mt-1">
                 {formatarMoeda(lucroLiquido)}
@@ -200,6 +227,38 @@ export default async function HomePage() {
             </p>
           </div>
         </div>
+
+        {/* Patrimônio do Estoque — Restrito ao Administrador */}
+        {isAdmin && (
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
+            <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+              <p className="text-xs font-semibold uppercase text-slate-500">
+                Valor Total de Custo (Estoque)
+              </p>
+              <p className="text-2xl font-extrabold text-slate-900 mt-1">
+                {formatarMoeda(custoTotalEstoque)}
+              </p>
+            </div>
+
+            <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+              <p className="text-xs font-semibold uppercase text-slate-500">
+                Valor Total de Venda (Estoque)
+              </p>
+              <p className="text-2xl font-extrabold text-emerald-700 mt-1">
+                {formatarMoeda(vendaTotalEstoque)}
+              </p>
+            </div>
+
+            <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+              <p className="text-xs font-semibold uppercase text-slate-500">
+                Lucro Previsto (Estoque)
+              </p>
+              <p className="text-2xl font-extrabold text-blue-700 mt-1">
+                {formatarMoeda(lucroPrevistoEstoque)}
+              </p>
+            </div>
+          </div>
+        )}
 
         {/* Duas Colunas: Alertas e Últimas Vendas */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -224,9 +283,14 @@ export default async function HomePage() {
             ) : (
               <div className="divide-y divide-slate-100">
                 {pecasEstoqueBaixo.slice(0, 6).map((peca) => (
-                  <div key={peca.id} className="py-3 flex items-center justify-between">
+                  <div
+                    key={peca.id}
+                    className="py-3 flex items-center justify-between"
+                  >
                     <div>
-                      <p className="font-semibold text-sm text-slate-900">{peca.name}</p>
+                      <p className="font-semibold text-sm text-slate-900">
+                        {peca.name}
+                      </p>
                       <p className="text-xs text-slate-500">
                         SKU: {peca.sku} • Mínimo: {peca.minStock} un
                       </p>
@@ -243,7 +307,9 @@ export default async function HomePage() {
           {/* Últimos Recibos Emitidos */}
           <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
             <div className="flex items-center justify-between mb-4">
-              <h2 className="text-lg font-bold text-slate-900">Últimos Recibos Emitidos</h2>
+              <h2 className="text-lg font-bold text-slate-900">
+                Últimos Recibos Emitidos
+              </h2>
               <Link
                 href="/vendas"
                 className="text-xs font-semibold text-blue-600 hover:underline"
@@ -259,7 +325,10 @@ export default async function HomePage() {
             ) : (
               <div className="divide-y divide-slate-100">
                 {ultimasVendas.map((venda) => (
-                  <div key={venda.id} className="py-3 flex items-center justify-between">
+                  <div
+                    key={venda.id}
+                    className="py-3 flex items-center justify-between"
+                  >
                     <div>
                       <p className="font-semibold text-sm text-slate-900">
                         Recibo #{String(venda.receiptNumber).padStart(5, '0')} —{' '}
@@ -267,7 +336,8 @@ export default async function HomePage() {
                       </p>
                       <p className="text-xs text-slate-500">
                         {new Date(venda.createdAt).toLocaleDateString('pt-BR')} •{' '}
-                        {venda.items.length} {venda.items.length === 1 ? 'item' : 'itens'}
+                        {venda.items.length}{' '}
+                        {venda.items.length === 1 ? 'item' : 'itens'}
                       </p>
                     </div>
 
