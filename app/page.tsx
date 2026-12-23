@@ -42,6 +42,9 @@ export default async function HomePage() {
       currency: 'BRL',
     });
 
+  const formatarPercentual = (valor: number) =>
+    `${valor.toFixed(1).replace('.', ',')}%`;
+
   const totalUnidades = pecasAtivas.reduce((acc, p) => acc + p.currentStock, 0);
 
   // Patrimônio do estoque parado — calculado apenas para ADMIN
@@ -63,6 +66,11 @@ export default async function HomePage() {
     ? vendaTotalEstoque - custoTotalEstoque
     : 0;
 
+  const margemLucroEstoque =
+    isAdmin && vendaTotalEstoque > 0
+      ? (lucroPrevistoEstoque / vendaTotalEstoque) * 100
+      : 0;
+
   const faturamentoTotal = vendasConcluidas.reduce(
     (acc, v) => acc + Number(v.totalAmount),
     0
@@ -83,6 +91,11 @@ export default async function HomePage() {
     : 0;
 
   const lucroLiquido = isAdmin ? faturamentoTotal - custoTotalVendido : 0;
+
+  const margemLucroVendas =
+    isAdmin && faturamentoTotal > 0
+      ? (lucroLiquido / faturamentoTotal) * 100
+      : 0;
 
   const totalFiadoPendente = vendasConcluidas
     .filter((v) => v.paymentMethod === 'ON_CREDIT' && !v.paid)
@@ -215,6 +228,9 @@ export default async function HomePage() {
               <p className="text-2xl font-extrabold text-blue-700 mt-1">
                 {formatarMoeda(lucroLiquido)}
               </p>
+              <p className="text-xs font-semibold text-blue-600 mt-1">
+                Margem: {formatarPercentual(margemLucroVendas)}
+              </p>
             </div>
           )}
 
@@ -255,6 +271,9 @@ export default async function HomePage() {
               </p>
               <p className="text-2xl font-extrabold text-blue-700 mt-1">
                 {formatarMoeda(lucroPrevistoEstoque)}
+              </p>
+              <p className="text-xs font-semibold text-blue-600 mt-1">
+                Margem: {formatarPercentual(margemLucroEstoque)}
               </p>
             </div>
           </div>
